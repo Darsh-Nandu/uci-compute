@@ -4,6 +4,7 @@ import subprocess
 import sys
 
 import pytest
+from conftest import linux_tools
 from fastapi.testclient import TestClient
 
 from uci import accounts, config
@@ -30,6 +31,7 @@ def machine(tmp_path, monkeypatch):
     (bin_dir / "kaggle").chmod(0o755)
     (bin_dir / "ssh").write_text('#!/bin/sh\nwhile [ "$1" = "-o" ]; do shift 2; done; shift; exec sh -c "$1"\n')
     (bin_dir / "ssh").chmod(0o755)
+    linux_tools(bin_dir)
     monkeypatch.setenv("HOME", str(tmp_path))
     monkeypatch.setenv("PATH", f"{bin_dir}:/usr/bin:/bin")
     for name in ("MODAL_TOKEN_ID", "KAGGLE_API_TOKEN", "LIGHTNING_API_KEY"):

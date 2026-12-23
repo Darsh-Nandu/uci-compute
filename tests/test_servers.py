@@ -4,6 +4,7 @@ import subprocess
 import sys
 
 import pytest
+from conftest import linux_tools
 
 from uci import accounts, config, health, servers
 from uci import connect as connecting
@@ -25,7 +26,7 @@ HOME="{home}" PATH="{home}/bin:$PATH" exec sh -c "$1"
 def box(home, monkeypatch, tmp_path):
     """`ssh` reaches a pretend machine with two RTX 4090s."""
     remote, tools = tmp_path / "remote", tmp_path / "tools"
-    (remote / "bin").mkdir(parents=True)
+    linux_tools(remote / "bin")
     tools.mkdir()
     for path, text in ((remote / "bin/nvidia-smi", SMI),
                        (tools / "ssh", SSH.format(log=tmp_path / "calls", down=tmp_path / "down", home=remote))):

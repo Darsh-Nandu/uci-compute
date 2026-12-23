@@ -4,6 +4,7 @@ import stat
 import time
 
 import pytest
+from conftest import linux_tools
 
 from uci import config, store
 from uci.engine import Engine
@@ -13,7 +14,7 @@ FAKE_SSH = '''#!/bin/sh
 # Stands in for ssh: drop the options and host, run the script in a private HOME.
 while [ "$1" = "-o" ]; do shift 2; done
 shift
-HOME="{home}" exec sh -c "$1"
+HOME="{home}" PATH="{tools}:$PATH" exec sh -c "$1"
 '''
 
 
@@ -22,7 +23,7 @@ def engine(home):
     remote = home / "remote-home"
     remote.mkdir()
     ssh = home / "fake-ssh"
-    ssh.write_text(FAKE_SSH.format(home=remote))
+    ssh.write_text(FAKE_SSH.format(home=remote, tools=linux_tools(home / "tools")))
     ssh.chmod(ssh.stat().st_mode | stat.S_IEXEC)
     config.config_path().write_text(f'''
 [routing]

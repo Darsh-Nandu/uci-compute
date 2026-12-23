@@ -28,7 +28,7 @@ results back and cleans up. If a service turns the job down, the next one gets i
 
 ## Quick start
 
-You need Linux (or WSL on Windows) and [uv](https://docs.astral.sh/uv/getting-started/installation/).
+You need Linux, macOS or WSL on Windows, and [uv](https://docs.astral.sh/uv/getting-started/installation/).
 
 ```bash
 uv tool install git+https://github.com/Darsh-Nandu/uci-compute
@@ -179,7 +179,7 @@ progress, so also set a spending limit on the service itself.
 - Values passed with `--env` are stored in UCI's local database and, on Kaggle, inside the private notebook until it is deleted
   when the job ends. Use tokens you can revoke.
 - UCI drives Colab with Google's own command line tool and avoids its SSH mode, which free runtimes can be ended for.
-- Runs on Linux, and on Windows inside [WSL](https://learn.microsoft.com/windows/wsl/install). macOS is untested.
+- Runs on Linux, macOS, and Windows inside [WSL](https://learn.microsoft.com/windows/wsl/install). Servers you add must run Linux.
 
 ## Contributing
 
