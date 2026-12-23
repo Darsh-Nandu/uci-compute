@@ -1,11 +1,11 @@
 name: Release
 
-# Pushing a tag such as v0.1.0 builds the package and attaches it to a GitHub release.
+# Publishing a GitHub release with a tag such as v0.1.0 builds the package and attaches it to that release.
 # To also publish to PyPI, add this repository as a trusted publisher there
 # (https://docs.pypi.org/trusted-publishers/) and set the repository variable PUBLISH_TO_PYPI to true.
 on:
-  push:
-    tags: ["v*"]
+  release:
+    types: [published]
 
 permissions:
   contents: read
@@ -36,7 +36,7 @@ jobs:
         with:
           name: dist
           path: dist/
-      - run: gh release create "$GITHUB_REF_NAME" dist/* --repo "$GITHUB_REPOSITORY" --generate-notes
+      - run: gh release upload "$GITHUB_REF_NAME" dist/* --repo "$GITHUB_REPOSITORY"
         env:
           GH_TOKEN: ${{ github.token }}
 
