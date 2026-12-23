@@ -2,6 +2,11 @@
 
 The format follows [Keep a Changelog](https://keepachangelog.com), and versions follow [Semantic Versioning](https://semver.org).
 
+## [Unreleased]
+
+- Time spent in a queue no longer counts towards a job's limit. Kaggle jobs may wait up to a day for a machine; before,
+  UCI gave up after about an hour.
+
 ## [0.1.1] - 2026-12-23
 
 - Google Colab is now tested with a real account, on CPU and a T4 GPU.

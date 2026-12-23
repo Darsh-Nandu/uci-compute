@@ -175,7 +175,8 @@ progress, so also set a spending limit on the service itself.
 - UCI runs whole jobs on single machines. It does not join machines from different services into one cluster.
 - A free machine can disappear, and UCI does not resume a half-finished run elsewhere. Save checkpoints in long jobs.
 - Colab may refuse a second machine while one is running.
-- Kaggle has no stop command, so cancelling deletes the job's private notebook. GPU jobs there can wait in a queue.
+- Kaggle has no stop command, so cancelling deletes the job's private notebook. GPU and TPU jobs there can wait
+  in a queue, sometimes for hours; UCI waits up to a day, and waiting uses no allowance.
 - Values passed with `--env` are stored in UCI's local database and, on Kaggle, inside the private notebook until it is deleted
   when the job ends. Use tokens you can revoke.
 - UCI drives Colab with Google's own command line tool and avoids its SSH mode, which free runtimes can be ended for.

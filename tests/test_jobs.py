@@ -6,7 +6,7 @@ import time
 import pytest
 from conftest import linux_tools
 
-from uci import config, store
+from uci import config, store, worker
 from uci.engine import Engine
 from uci.models import JobRequest, UCIError
 
@@ -114,6 +114,37 @@ def test_resumes_after_the_worker_dies(engine):
     assert engine.recover() == 1
     done = engine.wait(job["id"], 20)
     assert done["state"] == "succeeded" and "survived" in engine.log(job["id"])
+
+
+@pytest.mark.parametrize("queued, ran, state, message", [
+    (1.0, 0.3, "done", ""),                                   # a long queue does not eat into the run
+    (0.1, 9.0, "lost", "No result within the allowed time"),  # once started, only the run counts
+    (9.0, 0.0, "lost", "never started the job")])
+def test_queue_time_does_not_count(engine, monkeypatch, queued, ran, state, message):
+    class Queue(type(engine.providers["local"])):
+        poll_interval, grace_s, queue_s = 0.05, -29.4, 1.2    # 0.6 s allowed to run with the 30 s limit below
+        begun = None
+
+        def poll(self, ctx):
+            self.begun = self.begun or time.time()
+            passed = time.time() - self.begun
+            return "starting" if passed < queued else "running" if passed < queued + ran else "done"
+
+        def cancel(self, ctx):
+            pass
+
+    engine.providers["local"] = Queue(engine.cfg)
+    store.create("q1", "q", "local", vars(JobRequest(command="x", timeout_s=30)), vars(engine.providers["local"].offer(
+        JobRequest(command="x", timeout_s=30))))
+    store.update("q1", state="starting", remote={"pid": 1})
+    config.job_dir("q1").mkdir(parents=True, exist_ok=True)
+    seen = []
+    follow = worker._follow
+    monkeypatch.setattr(worker, "Engine", lambda: engine)
+    monkeypatch.setattr(worker, "_follow", lambda *a: seen.append(follow(*a)) or seen[-1])
+    monkeypatch.setattr(worker, "_finish", lambda *a: None)
+    worker.run("q1")
+    assert seen == [state] and message in (store.get("q1")["message"] or "")
 
 
 def test_nothing_is_left_behind_when_no_provider_fits(engine, home):

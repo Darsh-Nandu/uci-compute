@@ -54,8 +54,10 @@ class Provider:
     metered = False
     # Multiplier on the router's score. Higher = keep in reserve.
     weight = 1.0
-    # Extra time after the job's own limit before UCI gives up on it (queueing, image builds).
+    # Extra time after the job's own limit before UCI gives up on it (image builds, downloads).
     grace_s = 3600
+    # Extra time a job may wait for a machine before it starts. Only for services that report a queue.
+    queue_s = 0
 
     def __init__(self, cfg: dict, account: str = "") -> None:
         self.cfg = cfg

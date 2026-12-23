@@ -70,8 +70,9 @@ def _follow(engine: Engine, job: dict) -> str:
     """Poll until the remote side is done. Returns 'done', 'cancelled' or 'lost'."""
     job_id = job["id"]
     provider, ctx = engine.providers[job["provider"]], engine.context(job)
-    give_up = time.time() + ctx.request.timeout_s + provider.grace_s
-    errors, waiting = 0, False
+    allowed = ctx.request.timeout_s + provider.grace_s
+    give_up = time.time() + provider.queue_s + allowed
+    errors, waiting, running = 0, False, False
     while True:
         if _cancelled(job_id):
             _best_effort("cancel", provider.cancel, ctx)
@@ -83,6 +84,8 @@ def _follow(engine: Engine, job: dict) -> str:
             errors += 1
             note(f"poll failed ({errors}): {exc}")
             state = ""
+        if state == "running" and not running:
+            running, give_up = True, time.time() + allowed          # time spent in a queue does not count
         if state == "running" and store.get(job_id)["state"] != RUNNING:
             store.update(job_id, state=RUNNING, started_at=time.time(), message="")
         if state == "starting" and not waiting:
@@ -164,8 +167,11 @@ def run(job_id: str) -> None:
             if outcome == "done":
                 _finish(engine, job_id)
             else:
+                last = store.get(job_id)
+                late = "No result within the allowed time" if last["state"] == RUNNING else \
+                    f"{engine.providers[last['provider']].label} never started the job. Try again later or elsewhere."
                 store.update(job_id, state=CANCELLED if outcome == "cancelled" else LOST, ended_at=time.time(),
-                             message="Cancelled" if outcome == "cancelled" else "No result within the allowed time")
+                             message="Cancelled" if outcome == "cancelled" else late)
         except UCIError as exc:
             store.update(job_id, state=FAILED, ended_at=time.time(), message=str(exc))
         except Exception as exc:
