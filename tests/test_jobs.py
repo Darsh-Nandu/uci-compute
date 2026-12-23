@@ -1,0 +1,131 @@
+"""Whole jobs through real worker processes, on this machine only."""
+import os
+import stat
+import time
+
+import pytest
+
+from uci import config, store
+from uci.engine import Engine
+from uci.models import JobRequest, UCIError
+
+FAKE_SSH = '''#!/bin/sh
+# Stands in for ssh: drop the options and host, run the script in a private HOME.
+while [ "$1" = "-o" ]; do shift 2; done
+shift
+HOME="{home}" exec sh -c "$1"
+'''
+
+
+@pytest.fixture
+def engine(home):
+    remote = home / "remote-home"
+    remote.mkdir()
+    ssh = home / "fake-ssh"
+    ssh.write_text(FAKE_SSH.format(home=remote))
+    ssh.chmod(ssh.stat().st_mode | stat.S_IEXEC)
+    config.config_path().write_text(f'''
+[routing]
+disabled = ["kaggle", "colab", "modal", "lightning"]
+[[ssh]]
+name = "broken"
+host = "nowhere"
+ssh_command = ["false"]
+[[ssh]]
+name = "box"
+host = "box"
+gpu = "A100"
+poll_seconds = 0.3
+ssh_command = ["{ssh}"]
+''')
+    # Keep real services out of it: cached "not ready" answers for all of them.
+    eng = Engine()
+    for name in ("kaggle", "colab", "modal", "lightning"):
+        del eng.providers[name]
+    return eng
+
+
+def submit(engine, command, provider="local", **kwargs):
+    return engine.submit(JobRequest(command=command, provider=provider, **{"timeout_s": 30, **kwargs}), files={"a.txt": "hi"})
+
+
+@pytest.mark.parametrize("provider", ["local", "ssh:box"])
+def test_success(engine, provider, home):
+    job = submit(engine, "cat a.txt; echo out > $UCI_OUTPUT_DIR/o.txt; echo g > keep.csv", provider, outputs=["*.csv"])
+    done = engine.wait(job["id"], 20)
+    assert done["state"] == "succeeded", (done, engine.log(job["id"]))
+    assert "hi" in engine.log(job["id"]) and "finished with exit code 0" in engine.log(job["id"])
+    assert [f["name"] for f in engine.outputs(job["id"])] == ["keep.csv", "o.txt"]
+    assert not list((home / "remote-home/.uci-jobs").glob("*")) if provider != "local" else True
+    assert not (config.job_dir(job["id"]) / "run").exists()
+
+
+@pytest.mark.parametrize("provider", ["local", "ssh:box"])
+def test_failure_and_time_limit(engine, provider):
+    bad = submit(engine, "exit 3", provider)
+    slow = submit(engine, "sleep 30", provider, timeout_s=2)
+    assert engine.wait(bad["id"], 20)["message"] == "Exit code 3"
+    slow = engine.wait(slow["id"], 20)
+    assert slow["state"] == "failed" and "time limit" in slow["message"]
+
+
+@pytest.mark.parametrize("provider", ["local", "ssh:box"])
+def test_cancel_stops_the_process(engine, provider, tmp_path):
+    beat = tmp_path / "beat"
+    job = submit(engine, f"while true; do date +%N > {beat}; sleep 0.1; done", provider)
+    while not beat.exists():
+        time.sleep(0.1)
+    engine.cancel(job["id"])
+    assert engine.wait(job["id"], 20)["state"] == "cancelled"
+    time.sleep(0.4)
+    last = beat.read_text()
+    time.sleep(0.5)
+    assert beat.read_text() == last
+
+
+def test_fails_over_when_a_provider_declines(engine):
+    # The broken host passes the readiness check from the cache, then refuses the job.
+    statuses = engine.statuses(0)
+    import json
+    path = config.data_dir() / "status.json"
+    cache = json.loads(path.read_text())
+    cache["ssh:broken"] = {**cache["ssh:box"], "at": time.time() + 60,
+                           "credentials": engine.providers["ssh:broken"].credential_stamp()}
+    path.write_text(json.dumps(cache))
+    assert not statuses["ssh:broken"].ready
+    job = submit(engine, "echo made it", provider="")
+    assert job["provider"] == "ssh:broken"
+    done = engine.wait(job["id"], 20)
+    assert (done["state"], done["provider"]) == ("succeeded", "ssh:box"), done
+    assert done["attempts"][0]["provider"] == "ssh:broken"
+
+
+def test_resumes_after_the_worker_dies(engine):
+    job = submit(engine, "sleep 3; echo survived", "ssh:box")
+    while store.get(job["id"])["state"] != "running":
+        time.sleep(0.1)
+    os.system(f"pkill -9 -f 'uci.worker {job['id']}'")
+    time.sleep(0.3)
+    store_created = store.get(job["id"])["created_at"]
+    assert engine.recover() == 0                      # too young to be judged
+    with store._db() as con:
+        con.execute("UPDATE jobs SET created_at=? WHERE id=?", (store_created - 60, job["id"]))
+    assert engine.recover() == 1
+    done = engine.wait(job["id"], 20)
+    assert done["state"] == "succeeded" and "survived" in engine.log(job["id"])
+
+
+def test_nothing_is_left_behind_when_no_provider_fits(engine, home):
+    with pytest.raises(UCIError, match="No provider can run"):
+        submit(engine, "x", provider="", gpu="H100")
+    assert store.recent() == [] and not list((home / "jobs").glob("*"))
+
+
+def test_lookup(engine):
+    with pytest.raises(UCIError):
+        engine.job("last")
+    job = submit(engine, "true")
+    assert engine.job(job["id"][:5])["id"] == engine.job("last")["id"] == job["id"]
+    engine.wait(job["id"], 20)
+    engine.delete(job["id"])
+    assert store.recent() == []

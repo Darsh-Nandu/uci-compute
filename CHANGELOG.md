@@ -1,0 +1,15 @@
+# Changelog
+
+The format follows [Keep a Changelog](https://keepachangelog.com), and versions follow [Semantic Versioning](https://semver.org).
+
+## [0.1.0] - 2026-12-23
+
+First public release.
+
+- Run scripts, notebooks, code or commands on Kaggle, Google Colab, Modal, your own SSH servers or this computer.
+- Choose the service with the most free allowance to spare, and try the next one if a service declines.
+- Refuse jobs that could cost more than the free credit left on a metered service.
+- Command line, local dashboard with light and dark themes, HTTP API, and MCP server for AI assistants.
+- Several named accounts for Kaggle, Colab and Modal.
+- Health checks, with optional test jobs.
+- Lightning AI adapter, experimental: it cannot use a `lightning login` yet.

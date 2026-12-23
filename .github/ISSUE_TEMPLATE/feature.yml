@@ -1,0 +1,13 @@
+name: Idea or new service
+description: Suggest an improvement
+labels: [enhancement]
+body:
+  - type: textarea
+    attributes:
+      label: What would you like to do?
+    validations:
+      required: true
+  - type: textarea
+    attributes:
+      label: For a new service, its free allowance and official API or tool
+      description: Links to the service's own pages help most.

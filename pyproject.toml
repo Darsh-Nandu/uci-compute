@@ -1,0 +1,77 @@
+[build-system]
+requires = ["hatchling>=1.27"]
+build-backend = "hatchling.build"
+
+[project]
+name = "uci-compute"
+dynamic = ["version"]
+description = "Unified Compute Interface: one CLI, dashboard, API and MCP server over free GPU services and your own servers"
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
+authors = [{ name = "Darsh Nandu" }]
+requires-python = ">=3.11"
+keywords = ["gpu", "free-gpu", "kaggle", "colab", "modal", "ssh", "machine-learning", "mcp", "cli"]
+classifiers = [
+  "Development Status :: 4 - Beta",
+  "Environment :: Console",
+  "Environment :: Web Environment",
+  "Intended Audience :: Developers",
+  "Intended Audience :: Science/Research",
+  "Operating System :: POSIX :: Linux",
+  "Programming Language :: Python :: 3",
+  "Programming Language :: Python :: 3.11",
+  "Programming Language :: Python :: 3.12",
+  "Programming Language :: Python :: 3.13",
+  "Programming Language :: Python :: 3.14",
+  "Topic :: Scientific/Engineering :: Artificial Intelligence",
+  "Topic :: System :: Distributed Computing",
+]
+dependencies = [
+  "typer>=0.12",
+  "rich>=13",
+  "fastapi>=0.115",
+  "uvicorn>=0.30",
+  "mcp>=2,<3",
+  "kaggle>=2.2.4",
+  "modal>=1.7",
+]
+
+[project.optional-dependencies]
+lightning = ["lightning-sdk>=2026.12"]
+dev = ["pytest>=8", "httpx>=0.27", "keyring>=25", "ruff>=0.14"]
+
+[project.urls]
+Homepage = "https://github.com/Darsh-Nandu/uci-compute"
+Issues = "https://github.com/Darsh-Nandu/uci-compute/issues"
+Changelog = "https://github.com/Darsh-Nandu/uci-compute/blob/main/CHANGELOG.md"
+
+[project.scripts]
+uci = "uci.cli:main"
+
+[tool.hatch.version]
+path = "src/uci/__init__.py"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/uci"]
+
+[tool.hatch.build.targets.sdist]
+include = ["src", "tests", "examples", "docs/PROVIDERS.md", "CHANGELOG.md", "CONTRIBUTING.md"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"
+
+[tool.ruff]
+line-length = 130
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "B", "UP", "I"]
+ignore = [
+  "E501",    # the few long lines read better unbroken
+  "UP031",   # % formatting is clearer where the text itself is full of braces
+]
+
+[tool.ruff.lint.per-file-ignores]
+"src/uci/remote/runner.py" = ["UP"]       # runs on the remote machine, which may have Python 3.8
+"src/uci/static/*" = ["ALL"]

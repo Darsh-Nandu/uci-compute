@@ -1,0 +1,672 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>UCI</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' rx='6' fill='%23f2b134'/%3E%3Cpath d='M7 6v7a5 5 0 0 0 10 0V6' fill='none' stroke='%2319202c' stroke-width='3'/%3E%3C/svg%3E">
+<script>
+  // Before first paint, so a saved theme never flashes the other one.
+  const savedTheme = localStorage.getItem("uci-theme");
+  if (savedTheme) document.documentElement.dataset.theme = savedTheme;
+</script>
+<style>
+:root {
+  color-scheme: light dark;
+  --bg: light-dark(#eceff4, #11151d);
+  --panel: light-dark(#ffffff, #1a202b);
+  --well: light-dark(#f5f7fa, #141923);
+  --ink: light-dark(#19202c, #e8ecf3);
+  --muted: light-dark(#566173, #98a4b8);
+  --line: light-dark(#d5dbe5, #2c3545);
+  --line-strong: light-dark(#8d98aa, #5c6a82);
+  --accent: #f2b134;
+  --accent-hover: light-dark(#e5a11d, #ffc65a);
+  --on-accent: #19202c;
+  --track: light-dark(#dbe0e9, #2f394a);
+  --good: light-dark(#17734a, #63d29b);
+  --bad: light-dark(#b42a30, #ff8f8c);
+  --live: light-dark(#2257b8, #86b3ff);
+  --shadow: 0 1px 2px light-dark(#19202c12, #0000), 0 6px 20px -12px light-dark(#19202c30, #0000);
+  --radius: 12px;
+  --mono: ui-monospace, "SF Mono", "JetBrains Mono", "Ubuntu Mono", Menlo, Consolas, monospace;
+  --ease: cubic-bezier(.22, .8, .3, 1);
+}
+:root[data-theme=light] { color-scheme: light; }
+:root[data-theme=dark] { color-scheme: dark; }
+
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.5 system-ui, sans-serif; }
+h1, h2, h3, p { margin: 0; }
+h2 { font-size: 17px; font-weight: 650; letter-spacing: -.01em; }
+button, input, select, textarea { font: inherit; color: inherit; }
+:focus-visible { outline: 2px solid var(--live); outline-offset: 2px; }
+svg.i { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+.small { font-size: 13px; }
+.muted { color: var(--muted); }
+.num { font-variant-numeric: tabular-nums; }
+
+/* Theme change: the new theme opens as a circle from the toggle (see switchTheme). */
+::view-transition-old(root), ::view-transition-new(root) { animation: none; mix-blend-mode: normal; }
+/* Colors must not lag behind the circle; only the toggle's own icon keeps moving. */
+.switching *:not(.toggle svg) { transition: none !important; }
+
+.button { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 38px; padding: 0 14px;
+  border: 1px solid var(--line); border-radius: 9px; background: var(--panel); cursor: pointer; white-space: nowrap;
+  font-weight: 550; transition: background .15s, border-color .15s, transform .15s var(--ease); }
+.button:hover { border-color: var(--line-strong); }
+.button:active { transform: scale(.98); }
+.button:disabled { opacity: .6; cursor: default; transform: none; }
+.button.primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent); font-weight: 650; }
+.button.primary:hover:not(:disabled) { background: var(--accent-hover); border-color: var(--accent-hover); }
+.button.danger:hover, .button.armed { border-color: var(--bad); color: var(--bad); }
+.button.icon { width: 38px; padding: 0; }
+.busy svg { animation: spin .9s linear infinite; }
+@keyframes spin { to { transform: rotate(1turn); } }
+kbd { font: 11px/1 var(--mono); padding: 3px 5px; border-radius: 4px; background: #19202c1f; }
+
+.top { position: sticky; top: 0; z-index: 5; background: color-mix(in srgb, var(--bg) 86%, transparent); backdrop-filter: blur(10px); }
+.top > div { max-width: 1240px; margin: 0 auto; padding: 12px 24px; display: flex; align-items: center; gap: 10px; }
+.mark { width: 30px; height: 30px; border-radius: 8px; background: var(--accent); color: var(--on-accent); display: grid; place-items: center; flex: none; }
+.mark svg { width: 18px; height: 18px; stroke-width: 3; stroke-linecap: butt; }
+h1 { font-size: 16px; font-weight: 650; letter-spacing: -.01em; margin-right: auto; }
+
+.toggle svg { grid-area: 1 / 1; transition: transform .5s var(--ease), opacity .3s; }
+.toggle { display: inline-grid; place-items: center; }
+.toggle .sun { opacity: 0; transform: rotate(-90deg) scale(.4); }
+.toggle[aria-pressed=true] .sun { opacity: 1; transform: none; }
+.toggle[aria-pressed=true] .moon { opacity: 0; transform: rotate(90deg) scale(.4); }
+
+main { max-width: 1240px; margin: 0 auto; padding: 16px 24px 72px; display: grid; gap: 32px; }
+.panel { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow); }
+.banner { display: flex; gap: 10px; padding: 12px 16px; border-color: var(--bad); color: var(--bad); }
+.section-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin-bottom: 12px; flex-wrap: wrap; }
+
+/* Allowances */
+.ready { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 290px), 1fr)); gap: 14px; }
+.service { padding: 18px 20px 20px; display: grid; gap: 16px; align-content: start; min-width: 0; }
+.service h3 { font-size: 15px; font-weight: 600; display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 26px; }
+.service h3 .button { min-height: 26px; padding: 0 9px; font-size: 13px; border-radius: 7px; }
+.figure { display: flex; align-items: baseline; gap: 7px; }
+.figure b { font-size: 30px; line-height: 1; font-weight: 650; letter-spacing: -.03em; font-variant-numeric: tabular-nums; }
+.figure span:last-child { margin-left: auto; }
+/* One mark per hour or dollar; --n is the size of the allowance. */
+.meter { height: 16px; margin-top: 10px; background: var(--track);
+  mask: repeating-linear-gradient(to right, #000 0 calc(100% / var(--n) - 2px), transparent 0 calc(100% / var(--n))); }
+.meter i { display: block; height: 100%; width: 0; background: var(--accent); transition: width .9s var(--ease); }
+.setup { margin-top: 14px; }
+.setup li { display: grid; grid-template-columns: 200px minmax(0, 1fr) auto; gap: 4px 16px; align-items: center; padding: 11px 20px; }
+.setup li + li { border-top: 1px solid var(--line); }
+.row-actions { display: flex; gap: 6px; }
+.setup .button { min-height: 30px; padding: 0 10px; font-size: 13px; border-radius: 7px; }
+.setup .add { padding: 12px 20px; border-top: 1px solid var(--line); }
+.setup ul, .files, .routes { list-style: none; margin: 0; padding: 0; }
+.setup b { font-weight: 600; display: flex; align-items: center; gap: 10px; }
+code { font: .92em var(--mono); background: var(--well); border: 1px solid var(--line); border-radius: 5px; padding: 1px 5px; overflow-wrap: anywhere; }
+button.copy { cursor: copy; transition: border-color .15s; text-align: left; }
+button.copy:hover code { border-color: var(--line-strong); }
+button.copy { border: 0; background: none; padding: 0; }
+.skeleton { height: 128px; background: linear-gradient(100deg, var(--panel) 40%, var(--well) 50%, var(--panel) 60%) 0 0 / 300% 100%; animation: sheen 1.4s linear infinite; }
+@keyframes sheen { from { background-position: 100% 0; } to { background-position: 0 0; } }
+
+/* Work area */
+.columns { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); gap: 28px; align-items: start; }
+form { padding: 18px 20px 20px; display: grid; gap: 16px; }
+label { display: grid; gap: 6px; font-size: 13px; font-weight: 550; color: var(--muted); min-width: 0; }
+input:not([type=radio]), select, .editor { width: 100%; min-height: 38px; background: var(--well); border: 1px solid var(--line); border-radius: 9px;
+  color: var(--ink); font-weight: 400; font-size: 14px; transition: border-color .15s; }
+input:not([type=radio]), select { padding: 0 11px; }
+input:hover, select:hover, .editor:hover { border-color: var(--line-strong); }
+input::placeholder { color: var(--muted); opacity: .8; }
+select { appearance: none; padding-right: 32px; background-image: linear-gradient(45deg, transparent 50%, var(--muted) 50%), linear-gradient(-45deg, transparent 50%, var(--muted) 50%);
+  background-size: 5px 5px; background-position: right 16px center, right 11px center; background-repeat: no-repeat; }
+select option { background: var(--panel); color: var(--ink); }
+.pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 14px; }
+
+.tabs { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; padding: 3px; gap: 3px; margin: 0; border: 1px solid var(--line); border-radius: 10px; background: var(--well); }
+.tabs label { position: relative; display: grid; place-items: center; min-height: 32px; border-radius: 7px; cursor: pointer; transition: color .15s, background .15s; }
+.tabs label:hover { color: var(--ink); }
+.tabs input { position: absolute; inset: 0; opacity: 0; cursor: pointer; margin: 0; }
+.tabs label:has(:checked) { background: var(--panel); color: var(--ink); box-shadow: 0 0 0 1px var(--line), var(--shadow); }
+.tabs label:has(:focus-visible) { outline: 2px solid var(--live); }
+
+.editor { display: grid; grid-template-columns: auto minmax(0, 1fr); overflow: hidden; }
+.editor:focus-within { outline: 2px solid var(--live); outline-offset: 1px; }
+.editor pre, .editor textarea { font: 13px/1.6 var(--mono); padding: 12px 0; margin: 0; }
+.editor pre { padding: 12px 10px 12px 14px; color: var(--muted); text-align: right; user-select: none; overflow: hidden; height: 216px; opacity: .75; }
+.editor textarea { border: 0; outline: 0; background: none; height: 216px; resize: none; white-space: pre; overflow: auto; tab-size: 4; padding-right: 12px; }
+details > summary { cursor: pointer; font-size: 13px; font-weight: 550; color: var(--muted); list-style: none; display: inline-flex; align-items: center; gap: 6px; border-radius: 5px; }
+details > summary::-webkit-details-marker { display: none; }
+details > summary svg { width: 14px; height: 14px; transition: transform .2s var(--ease); }
+details[open] > summary svg { transform: rotate(90deg); }
+summary:hover { color: var(--ink); }
+.more { display: grid; gap: 14px; padding-top: 14px; }
+.actions { display: flex; gap: 10px; flex-wrap: wrap; }
+.actions .primary { flex: 1 1 150px; }
+
+#verdict:not(:empty) { border-top: 1px solid var(--line); padding-top: 14px; }
+#verdict { white-space: pre-line; overflow-wrap: anywhere; font-size: 14px; }
+#verdict.error { color: var(--bad); }
+.routes { display: grid; gap: 10px; white-space: normal; }
+.routes li { display: grid; grid-template-columns: 128px minmax(0, 1fr); gap: 12px; }
+.routes li:first-child b { box-shadow: inset 0 -.5em color-mix(in srgb, var(--accent) 55%, transparent); }
+.routes b { font-weight: 600; justify-self: start; }
+#verdict details { margin-top: 12px; white-space: normal; }
+#verdict details .routes { margin-top: 10px; font-size: 13px; color: var(--muted); }
+
+/* Jobs */
+.jobs { overflow: hidden auto; max-height: 760px; }
+.job { width: 100%; display: grid; grid-template-columns: 22px minmax(0, 1fr) auto; gap: 2px 12px; align-items: center; padding: 12px 18px;
+  border: 0; background: none; text-align: left; cursor: pointer; transition: background .15s; }
+.job + .job { border-top: 1px solid var(--line); }
+.job:hover { background: var(--well); }
+.job:focus-visible { outline-offset: -3px; border-radius: var(--radius); }
+.job .title { font-weight: 550; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.job .where { grid-column: 2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.job .num, .job .when { grid-column: 3; text-align: right; }
+.job .status { grid-row: 1 / 3; }
+.status { display: grid; place-items: center; color: var(--muted); }
+.succeeded { color: var(--good); } .failed, .lost { color: var(--bad); } .queued, .starting, .running { color: var(--live); }
+.running svg, .starting svg, .queued svg { animation: spin 1.6s linear infinite; }
+.empty { padding: 44px 24px; text-align: center; display: grid; gap: 6px; justify-items: center; }
+.empty b { font-weight: 600; }
+
+/* Job details */
+dialog { border: 0; padding: 0; margin: 0 0 0 auto; width: min(780px, 100vw); height: 100dvh; max-width: none; max-height: none;
+  background: var(--panel); color: var(--ink); border-left: 1px solid var(--line); transform: translateX(40px); opacity: 0;
+  transition: transform .3s var(--ease), opacity .2s, display .3s allow-discrete, overlay .3s allow-discrete; }
+dialog[open] { transform: none; opacity: 1; }
+@starting-style { dialog[open] { transform: translateX(40px); opacity: 0; } }
+dialog::backdrop { background: #0b0e1466; opacity: 0; transition: opacity .3s, display .3s allow-discrete, overlay .3s allow-discrete; }
+dialog[open]::backdrop { opacity: 1; }
+@starting-style { dialog[open]::backdrop { opacity: 0; } }
+.sheet { height: 100%; display: flex; flex-direction: column; gap: 18px; padding: 20px 24px 24px; overflow-y: auto; }
+.sheet header { display: flex; align-items: center; gap: 12px; }
+.sheet h2 { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 18px; }
+.facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 14px 20px; margin: 0; }
+.facts dt { font-size: 13px; color: var(--muted); }
+.facts dd { margin: 2px 0 0; overflow-wrap: anywhere; font-weight: 550; }
+#d-message { white-space: pre-line; overflow-wrap: anywhere; }
+.log { flex: 1 0 260px; min-height: 0; display: flex; flex-direction: column; border: 1px solid var(--line); border-radius: var(--radius); background: var(--well); overflow: hidden; }
+.log > div { display: flex; align-items: center; justify-content: space-between; padding: 6px 6px 6px 16px; border-bottom: 1px solid var(--line); font-size: 13px; font-weight: 550; }
+.log .button { min-height: 28px; font-size: 13px; background: none; border-color: transparent; }
+.log pre { flex: 1; margin: 0; padding: 14px 16px; overflow: auto; font: 13px/1.6 var(--mono); white-space: pre-wrap; overflow-wrap: anywhere; }
+.log pre span { color: var(--muted); }
+.files li + li { border-top: 1px solid var(--line); }
+.files button { width: 100%; display: flex; align-items: center; gap: 10px; padding: 9px 4px; border: 0; background: none; cursor: pointer; text-align: left; border-radius: 6px; }
+.files button:hover { background: var(--well); }
+.files span:first-of-type { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+
+#toast { position: fixed; inset: auto auto 24px 50%; margin: 0; border: 0; padding: 9px 16px; border-radius: 9px; background: var(--ink); color: var(--bg); font-size: 14px; font-weight: 550;
+  transform: translate(-50%, 12px); opacity: 0; transition: transform .25s var(--ease), opacity .2s, display .25s allow-discrete, overlay .25s allow-discrete; }
+#toast:popover-open { transform: translate(-50%, 0); opacity: 1; }
+@starting-style { #toast:popover-open { transform: translate(-50%, 12px); opacity: 0; } }
+
+@media (max-width: 900px) { .columns { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 560px) {
+  .top > div, main { padding-inline: 16px; }
+  .setup li { grid-template-columns: minmax(0, 1fr) auto; }
+  .setup li p { grid-column: 1 / -1; grid-row: 2; }
+  .row-actions { grid-column: 2; grid-row: 1; }
+  .sheet { padding: 16px; }
+  #refresh span, .primary kbd { display: none; }
+  #refresh { width: 38px; padding: 0; }
+}
+@media (prefers-reduced-motion: reduce) { *, ::before, ::after, ::backdrop { animation: none !important; transition: none !important; } }
+</style>
+</head>
+<body>
+<svg hidden>
+  <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M20 11a8 8 0 0 0-14.3-4L3 9.5M3 4v5.5h5.5M4 13a8 8 0 0 0 14.3 4l2.7-2.5M21 20v-5.5h-5.5"/></symbol>
+  <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4"/></symbol>
+  <symbol id="i-moon" viewBox="0 0 24 24"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z"/></symbol>
+  <symbol id="i-succeeded" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m8 12.3 2.7 2.7L16 9.5"/></symbol>
+  <symbol id="i-failed" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m9 9 6 6M15 9l-6 6"/></symbol>
+  <symbol id="i-todo" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" stroke-dasharray="3.2 3.87"/></symbol>
+  <symbol id="i-cancelled" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M8 12h8"/></symbol>
+  <symbol id="i-active" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" opacity=".25"/><path d="M12 3a9 9 0 0 1 9 9"/></symbol>
+  <symbol id="i-close" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+  <symbol id="i-chevron" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></symbol>
+  <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 4v11M7 11l5 5 5-5M5 20h14"/></symbol>
+</svg>
+
+<header class="top"><div>
+  <span class="mark"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4v8a6 6 0 0 0 12 0V4"/></svg></span>
+  <h1>Unified Compute Interface</h1>
+  <button id="refresh" class="button" type="button" aria-label="Refresh allowances"><svg class="i" aria-hidden="true"><use href="#i-refresh"/></svg><span>Refresh</span></button>
+  <button id="theme" class="button icon toggle" type="button" aria-label="Dark theme" aria-pressed="false">
+    <svg class="i moon" aria-hidden="true"><use href="#i-moon"/></svg><svg class="i sun" aria-hidden="true"><use href="#i-sun"/></svg>
+  </button>
+</div></header>
+
+<main>
+  <p id="problem" class="panel banner" role="alert" hidden></p>
+
+  <section aria-labelledby="h-left">
+    <div class="section-head"><h2 id="h-left">What you have left</h2><p class="small muted">Each mark is one hour or one dollar</p></div>
+    <div class="ready" id="ready"><div class="panel skeleton"></div><div class="panel skeleton"></div><div class="panel skeleton"></div></div>
+    <div class="panel setup" id="setup" hidden><ul></ul>
+      <div class="add"><button class="button" type="button" id="add-server"><svg class="i" aria-hidden="true"><use href="#i-plus"/></svg>Add your own server</button></div></div>
+  </section>
+
+  <div class="columns">
+    <section aria-labelledby="h-new">
+      <div class="section-head"><h2 id="h-new">New job</h2></div>
+      <form id="form" class="panel">
+        <div class="tabs" role="radiogroup" aria-label="What to run">
+          <label><input type="radio" name="kind" value="code" checked>Python</label>
+          <label><input type="radio" name="kind" value="command">Shell</label>
+          <label><input type="radio" name="kind" value="script">File</label>
+        </div>
+        <div class="editor" id="editor">
+          <pre id="gutter" aria-hidden="true">1</pre>
+          <textarea name="source" spellcheck="false" autocapitalize="off" aria-label="Python code"></textarea>
+        </div>
+        <label id="path" hidden>Path of a .py, .sh or .ipynb file on this computer <input name="path" placeholder="/home/me/project/train.py" spellcheck="false"></label>
+        <div class="pair">
+          <label>Accelerator
+            <select name="gpu">
+              <option value="any">Any GPU</option><option value="none">CPU only</option>
+              <option>T4</option><option>L4</option><option>A10</option><option>L40S</option>
+              <option>A100</option><option>H100</option><option value="tpu">TPU</option>
+            </select>
+          </label>
+          <label>Time limit <input name="timeout" value="15m" required spellcheck="false"></label>
+          <label>Service <select name="provider"><option value="">Choose for me</option></select></label>
+        </div>
+        <details>
+          <summary><svg class="i" aria-hidden="true"><use href="#i-chevron"/></svg>Packages, folder and files</summary>
+          <div class="more">
+            <label>Pip packages, separated by spaces <input name="requirements" placeholder="transformers datasets" spellcheck="false"></label>
+            <label>Folder to upload <input name="directory" placeholder="/home/me/project" spellcheck="false"></label>
+            <label>Files to bring back <input name="outputs" placeholder="checkpoints/* results.csv" spellcheck="false"></label>
+          </div>
+        </details>
+        <div class="actions">
+          <button class="button primary" id="submit">Run job <kbd id="keys">Ctrl ↵</kbd></button>
+          <button class="button" type="button" id="plan">Where would it run?</button>
+        </div>
+        <div id="verdict" aria-live="polite"></div>
+      </form>
+    </section>
+
+    <section aria-labelledby="h-jobs">
+      <div class="section-head"><h2 id="h-jobs">Jobs</h2><p class="small muted" id="count"></p></div>
+      <div class="panel jobs" id="jobs"></div>
+    </section>
+  </div>
+</main>
+
+<dialog id="detail" aria-labelledby="d-title">
+  <div class="sheet">
+    <header>
+      <span class="status" id="d-icon"></span><h2 id="d-title"></h2>
+      <button id="d-cancel" class="button danger" type="button">Cancel job</button>
+      <button id="d-delete" class="button danger" type="button">Delete</button>
+      <button id="d-close" class="button icon" type="button" aria-label="Close" autofocus><svg class="i" aria-hidden="true"><use href="#i-close"/></svg></button>
+    </header>
+    <p id="d-message"></p>
+    <dl class="facts" id="d-facts"></dl>
+    <div class="log"><div>Log <button id="d-copy" class="button" type="button">Copy</button></div><pre id="d-log" tabindex="0" aria-label="Job log"></pre></div>
+    <section id="d-files" hidden><h2>Output files</h2><ul class="files"></ul></section>
+  </div>
+</dialog>
+<dialog id="server" aria-labelledby="s-title">
+  <div class="sheet">
+    <header><h2 id="s-title">Add your own server</h2>
+      <button id="s-close" class="button icon" type="button" aria-label="Close"><svg class="i" aria-hidden="true"><use href="#i-close"/></svg></button></header>
+    <p class="muted">Any Linux machine you can reach over SSH: a lab server, a cloud VM, a friend's workstation. It needs Python 3.8 or newer. UCI finds its GPU.</p>
+    <form id="server-form" style="padding: 0">
+      <label>Short name <input name="name" placeholder="lab" required pattern="[A-Za-z0-9][A-Za-z0-9_\-]{0,30}" title="Letters, digits, - and _" spellcheck="false" autocapitalize="off" autofocus></label>
+      <label>Address, or the ssh command you use <input name="address" placeholder="me@gpu.example.edu   or   ssh -i ~/key.pem ubuntu@203.0.113.7" required spellcheck="false" autocapitalize="off"></label>
+      <details>
+        <summary><svg class="i" aria-hidden="true"><use href="#i-chevron"/></svg>Port, key, folder and Python</summary>
+        <div class="more">
+          <div class="pair">
+            <label>Port <input name="port" inputmode="numeric" pattern="[0-9]*" placeholder="22"></label>
+            <label>Connect through <input name="jump" placeholder="me@gateway" spellcheck="false"></label>
+          </div>
+          <label>Private key file on this computer <input name="key" placeholder="~/.ssh/id_ed25519" spellcheck="false"></label>
+          <label>Folder for jobs on the server <input name="workdir" placeholder="your home folder" spellcheck="false"></label>
+          <label>Python on the server <input name="python" placeholder="python3" spellcheck="false"></label>
+        </div>
+      </details>
+      <div class="actions"><button class="button primary" id="s-submit">Add server</button></div>
+      <p id="s-problem" class="failed" role="alert" hidden></p>
+    </form>
+  </div>
+</dialog>
+<div id="toast" popover="manual" role="status"></div>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const fromLink = new URLSearchParams(location.hash.slice(1)).get("token");
+if (fromLink) { localStorage.setItem("uci-token", fromLink); history.replaceState(null, "", "/"); }
+addEventListener("hashchange", () => location.reload());   // link pasted into an open tab
+const ACTIVE = ["queued", "starting", "running"];
+const calm = matchMedia("(prefers-reduced-motion: reduce)"), night = matchMedia("(prefers-color-scheme: dark)");
+const form = $("form"), root = document.documentElement;
+let selected = null, labels = {};
+
+async function api(path, options = {}) {
+  const response = await fetch("/api" + path, { ...options, headers: {
+    Authorization: "Bearer " + (localStorage.getItem("uci-token") || ""), "Content-Type": "application/json" } });
+  if (!response.ok) {
+    const body = await response.json().catch(() => ({}));
+    throw new Error(typeof body.detail === "string" ? body.detail : "The request was not valid.");
+  }
+  return response;
+}
+const get = async (path) => (await api(path)).json();
+const post = async (path, body) => (await api(path, { method: "POST", body: JSON.stringify(body || {}) })).json();
+
+function el(tag, props = {}, ...children) {
+  const node = Object.assign(document.createElement(tag), props);
+  node.append(...children);
+  return node;
+}
+function icon(name) {
+  const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg"), use = document.createElementNS(svg.namespaceURI, "use");
+  svg.setAttribute("class", "i"); svg.setAttribute("aria-hidden", "true"); use.setAttribute("href", "#i-" + name);
+  svg.append(use);
+  return svg;
+}
+const stateIcon = (state) => icon(ACTIVE.includes(state) ? "active" : state === "lost" ? "failed" : state);
+
+function problem(error) {
+  $("problem").hidden = !error;
+  $("problem").textContent = error ? (error instanceof TypeError ? "Cannot reach UCI. Is uci serve still running?" : error.message) : "";
+}
+let toastTimer;
+function toast(text) {
+  const box = $("toast");
+  box.textContent = text;
+  if (box.matches(":popover-open")) box.hidePopover();      // reopen above a dialog opened since
+  box.showPopover();
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => box.hidePopover(), 2200);
+}
+const copy = (text) => navigator.clipboard.writeText(text).then(() => toast("Copied"), () => toast("Your browser blocked copying"));
+
+/* Theme ------------------------------------------------------------------- */
+const isDark = () => root.dataset.theme ? root.dataset.theme === "dark" : night.matches;
+const showTheme = () => $("theme").setAttribute("aria-pressed", isDark());
+let wanted = null, latest = 0;
+async function switchTheme() {
+  // The page changes a moment after the click, so a quick second click must go by what was asked for.
+  wanted = (wanted ?? (isDark() ? "dark" : "light")) === "dark" ? "light" : "dark";
+  const next = wanted, turn = ++latest;
+  const apply = () => { root.dataset.theme = next; localStorage.setItem("uci-theme", next); showTheme(); };
+  if (calm.matches || !document.startViewTransition) { apply(); return; }
+  const box = $("theme").getBoundingClientRect(), x = box.left + box.width / 2, y = box.top + box.height / 2;
+  const reach = Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y));
+  root.classList.add("switching");
+  const change = document.startViewTransition(apply);
+  try {
+    await change.ready;
+    root.animate({ clipPath: [`circle(0 at ${x}px ${y}px)`, `circle(${reach}px at ${x}px ${y}px)`] },
+      { duration: 650, easing: "cubic-bezier(.45, 0, .2, 1)", pseudoElement: "::view-transition-new(root)" });
+    await change.finished;
+  } catch { /* cut short by another click or a hidden tab; the theme itself still changes */ }
+  if (turn === latest) { root.classList.remove("switching"); wanted = null; }
+}
+$("theme").onclick = switchTheme;
+night.onchange = showTheme;
+showTheme();
+
+/* Allowances -------------------------------------------------------------- */
+const amount = (value, unit) => unit === "usd" ? "$" + value.toFixed(2) : value.toFixed(1);
+const KINDS = { gpu: "GPU hours", tpu: "TPU hours", credit: "credit" };
+
+/** Text with `commands` turned into click-to-copy code. */
+function withCommands(text) {
+  return text.split("`").map((part, i) => i % 2 ? el("button", { type: "button", className: "copy", title: "Copy", onclick: () => copy(part) }, el("code", { textContent: part })) : part);
+}
+function meter(quota) {
+  const fill = el("i"), bar = el("div", { className: "meter" }, fill);
+  bar.style.setProperty("--n", Math.min(Math.max(Math.round(quota.total), 1), 60));
+  bar.setAttribute("aria-hidden", "true");                  // the figure above says the same
+  requestAnimationFrame(() => requestAnimationFrame(() => fill.style.width = 100 * quota.remaining / quota.total + "%"));
+  const reset = quota.resets_at && "resets " + new Date(quota.resets_at).toLocaleDateString(undefined, { day: "numeric", month: "short" });
+  return el("div", {}, el("div", { className: "figure" }, el("b", { textContent: amount(quota.remaining, quota.unit) }),
+    el("span", { textContent: `of ${quota.unit === "usd" ? "$" + quota.total : quota.total} ${KINDS[quota.pool] || quota.pool}` }),
+    el("span", { className: "small muted", textContent: reset || "" })), bar);
+}
+const action = (label, title, run) => el("button", { className: "button", type: "button", textContent: label, title, onclick: run });
+const connection = (p, what, method = "POST") => api("/connections/" + encodeURIComponent(p.name) + what, { method });
+/** What can be done with a connection, as buttons. */
+function actions(p) {
+  const found = [];
+  if (p.standby) found.push(makeActive(p));
+  if (p.disabled) found.push(action("Turn on", "Let UCI choose it again", () => connection(p, "/enable").then(() => loadServices(), problem)));
+  if (p.service === "ssh") {
+    found.push(action("Check", "Connect to it now", async (e) => {
+      e.target.disabled = true; e.target.textContent = "Checking…";
+      try { const result = await (await connection(p, "/check")).json(); toast(result.state === "ok" ? p.label + " works" : result.detail.split("\n")[0]); }
+      catch (error) { toast(error.message); }
+      servicesSeen = "";                                      // redraw even if nothing changed
+      loadServices().catch(problem);
+    }), action("Remove", "Forget this server", async (e) => {
+      const button = e.target;
+      if (!button.classList.contains("armed")) { button.classList.add("armed"); button.textContent = "Remove " + p.label.slice(4) + "?"; return; }
+      try { await connection(p, "", "DELETE"); toast("Server removed"); await loadServices(); } catch (error) { toast(error.message); }
+    }));
+  }
+  return found;
+}
+const makeActive = (p) => el("button", { className: "button", type: "button", textContent: "Make active",
+  title: "Now it only runs jobs that name it", onclick: () => post("/accounts/" + encodeURIComponent(p.name) + "/use").then(() => loadServices(), problem) });
+
+let servicesSeen = "";
+async function loadServices(fresh = false) {
+  const list = await get("/providers" + (fresh ? "?fresh=true" : "")), seen = JSON.stringify(list);
+  if (seen === servicesSeen) return;                         // keeps focus and the filled meters in place
+  servicesSeen = seen;
+  labels = Object.fromEntries(list.map((p) => [p.name, p.label]));
+  // A card for every allowance with a number; everything else is a line in the list below.
+  const measured = (p) => p.ready ? p.quotas.filter((q) => q.total && q.remaining !== null) : [];
+  $("ready").replaceChildren(...list.flatMap((p) => measured(p).map((quota, i) =>
+    el("article", { className: "panel service" }, el("h3", {}, p.label, ...(i ? [] : actions(p))), meter(quota)))));
+  const rest = list.filter((p) => !measured(p).length);
+  $("setup").hidden = !rest.length;
+  $("setup").firstElementChild.replaceChildren(...rest.map((p) => {
+    const text = !p.ready ? (p.service === "ssh" ? p.detail.split("\n")[0].replace(/\.?$/, ". ") : "") + (p.setup || p.detail)
+      : (p.disabled ? "Turned off. " : "") + (p.name === "local" ? `${p.detail}. Runs only jobs that name it.`
+      : p.service === "ssh" || p.quotas[0]?.total === 0 ? p.detail : p.quotas[0]?.note || p.detail);
+    return el("li", {}, el("b", {}, el("span", { className: "status " + (p.ready ? "succeeded" : ""), title: p.ready ? "Ready" : "Not set up" }, icon(p.ready ? "succeeded" : "todo")), p.label),
+      el("p", { className: "small muted" }, ...withCommands(text)), el("div", { className: "row-actions" }, ...actions(p)));
+  }));
+  const chosen = form.provider.value;
+  form.provider.replaceChildren(el("option", { value: "", textContent: "Choose for me" }),
+    ...list.filter((p) => p.ready).map((p) => el("option", { value: p.name, textContent: p.label })));
+  form.provider.value = [...form.provider.options].some((o) => o.value === chosen) ? chosen : "";
+}
+$("refresh").onclick = async () => {
+  $("refresh").disabled = true; $("refresh").classList.add("busy");
+  await loadServices(true).then(() => { problem(null); toast("Allowances are up to date"); }, problem);
+  $("refresh").disabled = false; $("refresh").classList.remove("busy");
+};
+
+/* Your own servers */
+const serverForm = $("server-form");
+$("add-server").onclick = () => { $("s-problem").hidden = true; $("server").showModal(); };
+$("s-close").onclick = () => $("server").close();
+$("server").onclick = (e) => { if (e.target === $("server")) $("server").close(); };
+serverForm.onsubmit = async (e) => {
+  e.preventDefault();
+  const body = Object.fromEntries([...new FormData(serverForm)].map(([key, value]) => [key, value.trim()]));
+  $("s-submit").disabled = true; $("s-submit").textContent = "Connecting…"; $("s-problem").hidden = true;
+  try {
+    const added = await post("/servers", { ...body, port: Number(body.port || 0) });
+    serverForm.reset(); $("server").close();
+    toast(added.ready ? body.name + " is ready to use" : "Saved. " + body.name + " needs one more step");
+    await loadServices();
+  } catch (error) { $("s-problem").textContent = error.message; $("s-problem").hidden = false; }
+  $("s-submit").disabled = false; $("s-submit").textContent = "Add server";
+};
+
+/* Jobs -------------------------------------------------------------------- */
+const size = (n) => n < 1024 ? n + " B" : n < 1048576 ? (n / 1024).toFixed(1) + " KB" : (n / 1048576).toFixed(1) + " MB";
+function ran(job) {
+  if (!job.started_at) return "";
+  const s = Math.max(0, Math.round((job.ended_at || Date.now() / 1000) - job.started_at));
+  return s < 60 ? s + "s" : s < 3600 ? Math.floor(s / 60) + "m " + (s % 60) + "s" : Math.floor(s / 3600) + "h " + Math.floor(s % 3600 / 60) + "m";
+}
+function ago(stamp) {
+  const s = Date.now() / 1000 - stamp;
+  return s < 60 ? "just now" : s < 3600 ? Math.floor(s / 60) + " min ago" : s < 86400 ? Math.floor(s / 3600) + " h ago"
+    : new Date(stamp * 1000).toLocaleDateString(undefined, { day: "numeric", month: "short" });
+}
+const place = (job) => `${labels[job.provider] || job.provider}, ${job.offer.count > 1 ? job.offer.count + "× " : ""}${job.offer.accelerator}`;
+
+let jobsSeen = null;
+async function loadJobs() {
+  const jobs = await get("/jobs"), busy = jobs.filter((job) => ACTIVE.includes(job.state)).length;
+  document.title = busy ? `(${busy}) UCI` : "UCI";
+  $("count").textContent = busy ? busy + " in progress" : "";
+  const rows = jobs.map((job) => [job.id, job.name, job.state, place(job), ran(job) || job.state, ago(job.created_at)]);
+  if (JSON.stringify(rows) === jobsSeen) return;
+  jobsSeen = JSON.stringify(rows);
+  const focused = document.activeElement?.dataset?.job;
+  $("jobs").replaceChildren(...rows.map(([id, name, state, where, time, when]) => {
+    const status = el("span", { className: "status " + state, title: state }, stateIcon(state));
+    const row = el("button", { className: "job", type: "button", onclick: () => open(id) }, status,
+      el("span", { className: "title", textContent: name }), el("span", { className: "num " + (time === state ? "small " + state : ""), textContent: time }),
+      el("span", { className: "where small muted", textContent: where }), el("span", { className: "when small muted", textContent: when }));
+    row.setAttribute("aria-label", `${name}, ${state}, ${where}, ${when}`);
+    row.dataset.job = id;
+    return row;
+  }));
+  if (!rows.length) $("jobs").append(el("div", { className: "empty" }, el("b", { textContent: "No jobs yet" }),
+    el("p", { className: "muted", textContent: "Run the example code to see how a job works. It uses a few seconds of GPU time." })));
+  if (focused) document.querySelector(`[data-job="${focused}"]`)?.focus();
+}
+
+let logSeen = "";
+function showLog(text) {
+  const box = $("d-log"), atEnd = box.scrollHeight - box.scrollTop - box.clientHeight < 40;
+  if (text === logSeen) return;
+  if (!logSeen || !text.startsWith(logSeen)) { box.replaceChildren(); logSeen = ""; }
+  // Add only what is new, so a selection in the log survives. UCI's own lines are dimmed.
+  for (const part of text.slice(logSeen.length).split(/^(\[uci\].*\n?)/m)) box.append(part.startsWith("[uci]") ? el("span", { textContent: part }) : part);
+  logSeen = text;
+  if (atEnd) box.scrollTop = box.scrollHeight;
+}
+let filesSeen = "";
+async function loadDetail() {
+  if (!selected) return;
+  const id = selected;
+  let job, log;
+  try { [job, log] = await Promise.all([get("/jobs/" + id), get("/jobs/" + id + "/log")]); }
+  catch (error) { if (id === selected) throw error; }
+  if (id !== selected) return;                              // closed or deleted meanwhile
+  const live = ACTIVE.includes(job.state);
+  if ($("d-icon").className !== "status " + job.state) { $("d-icon").className = "status " + job.state; $("d-icon").replaceChildren(stateIcon(job.state)); }
+  $("d-title").textContent = $("d-title").title = job.name;
+  $("d-message").textContent = job.message; $("d-message").hidden = !job.message;
+  $("d-message").className = ["failed", "lost"].includes(job.state) ? "failed" : "muted";
+  const facts = { State: job.state, Service: labels[job.provider] || job.provider,
+    Hardware: [...new Set(job.result.gpus || [])].map((g) => (job.result.gpus.length > 1 ? job.result.gpus.length + "× " : "") + g.split(",")[0]).join(", ") || place(job).split(", ").pop(),
+    Ran: ran(job) || "Not started", "Job id": job.id };
+  $("d-facts").replaceChildren(...Object.entries(facts).map(([key, value]) => el("div", {}, el("dt", { textContent: key }), el("dd", { className: "num", textContent: value }))));
+  $("d-cancel").hidden = !live; $("d-delete").hidden = live;
+  showLog(log.log || (live ? "Waiting for the machine…" : "This job left no log."));
+  $("d-files").hidden = !job.outputs.length;
+  const files = JSON.stringify([id, job.outputs]);
+  if (files !== filesSeen) {
+    filesSeen = files;
+    $("d-files").lastElementChild.replaceChildren(...job.outputs.map((f) => el("li", {}, el("button", { type: "button", onclick: () => download(id, f.name).catch(problem) },
+      icon("download"), el("span", { textContent: f.name }), el("span", { className: "small muted num", textContent: size(f.bytes) })))));
+  }
+}
+async function download(id, name) {
+  const blob = await (await api("/jobs/" + id + "/outputs/" + name.split("/").map(encodeURIComponent).join("/"))).blob();
+  const link = el("a", { href: URL.createObjectURL(blob), download: name.split("/").pop() });
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(link.href), 10000);
+}
+async function open(id) {
+  selected = id; logSeen = ""; $("d-log").replaceChildren(); disarm();
+  await loadDetail().catch(problem);
+  if (selected === id && !$("detail").open) $("detail").showModal();
+}
+$("detail").onclose = () => { const id = selected; selected = null; document.querySelector(`[data-job="${id}"]`)?.focus(); };
+$("detail").onclick = (e) => { if (e.target === $("detail")) $("detail").close(); };      // the backdrop
+$("d-close").onclick = () => $("detail").close();
+$("d-copy").onclick = () => copy(logSeen);
+$("d-cancel").onclick = () => post("/jobs/" + selected + "/cancel").then(() => { toast("Cancelling"); tick(); }, (error) => toast(error.message));
+function disarm() { $("d-delete").classList.remove("armed"); $("d-delete").textContent = "Delete"; }
+$("d-delete").onblur = disarm;
+$("d-delete").onclick = async () => {
+  if (!$("d-delete").classList.contains("armed")) { $("d-delete").classList.add("armed"); $("d-delete").textContent = "Delete log and files?"; return; }
+  try { await api("/jobs/" + selected, { method: "DELETE" }); selected = null; $("detail").close(); toast("Job deleted"); tick(); } catch (error) { toast(error.message); }
+};
+
+/* New job ----------------------------------------------------------------- */
+const drafts = { code: "import torch\n\nprint(torch.cuda.get_device_name(0))\nx = torch.randn(4096, 4096, device=\"cuda\")\nprint((x @ x).mean())\n", command: "nvidia-smi" };
+let kind = "code";
+function lines() { $("gutter").textContent = Array.from({ length: form.source.value.split("\n").length }, (_, i) => i + 1).join("\n"); }
+form.source.value = drafts.code; lines();
+form.source.oninput = lines;
+form.source.onscroll = () => $("gutter").scrollTop = form.source.scrollTop;
+for (const choice of form.kind) choice.onchange = () => {
+  if (kind !== "script") drafts[kind] = form.source.value;
+  kind = form.kind.value;
+  $("editor").hidden = kind === "script"; $("path").hidden = kind !== "script";
+  if (kind !== "script") { form.source.value = drafts[kind]; form.source.setAttribute("aria-label", kind === "code" ? "Python code" : "Shell command"); lines(); }
+};
+if (/Mac/.test(navigator.platform)) $("keys").textContent = "⌘ ↵";
+form.onkeydown = (e) => { if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) { e.preventDefault(); if (!$("submit").disabled) form.requestSubmit(); } };
+
+function body() {
+  const words = (field) => field.value.trim().split(/\s+/).filter(Boolean);
+  return { [kind]: kind === "script" ? form.path.value.trim() : form.source.value, gpu: form.gpu.value, timeout: form.timeout.value,
+    provider: form.provider.value, requirements: words(form.requirements), directory: form.directory.value.trim(), outputs: words(form.outputs) };
+}
+function verdict(content, bad = false) { $("verdict").replaceChildren(...[content].flat()); $("verdict").className = bad ? "error" : ""; }
+const route = (name, text) => el("li", {}, el("b", { textContent: name }), el("span", {}, ...withCommands(text)));
+
+form.onsubmit = async (e) => {
+  e.preventDefault();
+  $("submit").disabled = true;
+  verdict("Uploading and choosing a machine…");
+  try {
+    const job = await post("/jobs", body()), held = job.bundle.withheld;
+    verdict(held.length ? "Not uploaded because they look like secrets: " + held.join(", ") : "");
+    toast("Sent to " + (labels[job.provider] || job.provider));
+    await open(job.id);
+    tick();
+  } catch (error) { verdict(error.message, true); }
+  $("submit").disabled = false;
+};
+$("plan").onclick = async () => {
+  verdict("Checking allowances…");
+  try {
+    const plan = await post("/plan", body()), others = Object.entries(plan.rejected), found = plan.candidates.length;
+    const details = el("details", { open: !found }, el("summary", {}, icon("chevron"), `Why not the other ${others.length}`),
+      el("ul", { className: "routes" }, ...others.map(([name, why]) => route(labels[name] || name, why))));
+    verdict([found ? el("ul", { className: "routes" }, ...plan.candidates.map((c) => route(labels[c.provider] || c.provider,
+      `${c.count > 1 ? c.count + "× " : ""}${c.accelerator}, ${c.reason}`))) : "No service can take this job right now.", ...(others.length ? [details] : [])]);
+  } catch (error) { verdict(error.message, true); }
+};
+
+/** Reload the services when something changed elsewhere, such as `uci connect kaggle` in a terminal. */
+let revision = "";
+async function followChanges() {
+  const { revision: now } = await get("/revision");
+  if (revision && now !== revision) await loadServices();
+  revision = now;
+}
+let timer;
+async function tick() {
+  clearTimeout(timer);
+  try { await Promise.all([loadJobs(), loadDetail(), followChanges()]); problem(null); } catch (error) { problem(error); }
+  timer = setTimeout(tick, document.hidden ? 15000 : 2500);
+}
+loadServices().catch((error) => { $("ready").replaceChildren(); problem(error); }).finally(tick);
+setInterval(() => document.hidden || loadServices().catch(() => {}), 90000);
+</script>
+</body>
+</html>

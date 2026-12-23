@@ -1,0 +1,224 @@
+{
+ "checked": "2026-12-22",
+ "services": [
+  {
+   "name": "Kaggle Notebooks",
+   "kind": "recurring",
+   "allowance": "30 GPU h + 20 TPU h per week; 12 h per run",
+   "hardware": "2x T4 16 GB, TPU v5e-8",
+   "needs": "Phone check, no card",
+   "uci": "adapter: kaggle",
+   "sources": [
+    "https://www.kaggle.com/docs/notebooks",
+    "https://github.com/Kaggle/kaggle-cli/blob/main/docs/kernels.md"
+   ],
+   "note": "Quota read live from the account with `kaggle quota`."
+  },
+  {
+   "name": "Google Colab",
+   "kind": "recurring",
+   "allowance": "Not published; up to 12 h per run",
+   "hardware": "T4, sometimes TPU",
+   "needs": "Google account, no card",
+   "uci": "adapter: colab",
+   "sources": [
+    "https://research.google.com/colaboratory/faq.html",
+    "https://github.com/googlecolab/google-colab-cli"
+   ],
+   "note": "Limits vary with usage. Free runtimes may be ended for SSH-style remote control or distributed workers."
+  },
+  {
+   "name": "Modal",
+   "kind": "recurring",
+   "allowance": "$30 credit per month (about 38 h of T4 as UCI runs it)",
+   "hardware": "T4 to B200",
+   "needs": "A card may be asked for; use past the credit is billed",
+   "uci": "adapter: modal",
+   "sources": [
+    "https://modal.com/pricing"
+   ],
+   "note": "UCI reads real spend and refuses jobs that could exceed the credit."
+  },
+  {
+   "name": "Lightning AI",
+   "kind": "recurring",
+   "allowance": "1 free CPU Studio; free GPU credit varies and sources disagree",
+   "hardware": "T4, L4, L40S, H200",
+   "needs": "Phone check, no card",
+   "uci": "adapter: lightning (untested)",
+   "sources": [
+    "https://lightning.ai/pricing",
+    "https://lightning.ai/docs/platform/overview/faq/billing"
+   ],
+   "note": "Put the balance your account shows into free_usd to let UCI use it."
+  },
+  {
+   "name": "Hugging Face ZeroGPU",
+   "kind": "recurring",
+   "allowance": "5 GPU min per day; 2 hosted Spaces",
+   "hardware": "RTX PRO 6000 slice, 48 GB",
+   "needs": "Verified email, account over 30 days old",
+   "uci": "not driven",
+   "sources": [
+    "https://huggingface.co/docs/hub/spaces-zerogpu"
+   ],
+   "note": "Only works inside Gradio Spaces, so it suits demos rather than jobs."
+  },
+  {
+   "name": "Paperspace Gradient",
+   "kind": "recurring",
+   "allowance": "Free notebooks, 6 h per session, often queued",
+   "hardware": "M4000 8 GB",
+   "needs": "Account",
+   "uci": "not driven",
+   "sources": [
+    "https://gpuperhour.com/blog/free-cloud-gpus-and-credits"
+   ],
+   "note": "Old GPU, and one source says free machines are almost never available."
+  },
+  {
+   "name": "Databricks Free Edition",
+   "kind": "recurring",
+   "allowance": "GPU access unclear",
+   "hardware": "Unspecified",
+   "needs": "LinkedIn check raises limits",
+   "uci": "not driven",
+   "sources": [
+    "https://docs.databricks.com/aws/en/getting-started/free-edition-limitations"
+   ],
+   "note": "Official limits page rules out GPU serving; a blog reports limited GPU use since June 2026."
+  },
+  {
+   "name": "Saturn Cloud",
+   "kind": "recurring",
+   "allowance": "Hosted Free plan; hours no longer published",
+   "hardware": "T4 class",
+   "needs": "Account",
+   "uci": "not driven",
+   "sources": [
+    "https://saturncloud.io/plans/hosted/"
+   ],
+   "note": "No current allowance could be confirmed."
+  },
+  {
+   "name": "SageMaker Studio Lab",
+   "kind": "closed",
+   "allowance": "4 GPU h per day, existing accounts only",
+   "hardware": "1 GPU",
+   "needs": "Closed to new users since 30 July 2026",
+   "uci": "not driven",
+   "sources": [
+    "https://docs.aws.amazon.com/sagemaker/latest/dg/studio-lab-availability-change.html"
+   ],
+   "note": ""
+  },
+  {
+   "name": "Hugging Face Jobs",
+   "kind": "paid",
+   "allowance": "None free; needs a positive credit balance",
+   "hardware": "T4 to A100",
+   "needs": "Card or PRO plan",
+   "uci": "not driven",
+   "sources": [
+    "https://huggingface.co/docs/hub/jobs-pricing"
+   ],
+   "note": ""
+  },
+  {
+   "name": "Beam",
+   "kind": "paid",
+   "allowance": "$20 of use inside a $20 per month plan",
+   "hardware": "RTX 4090, H100",
+   "needs": "Card",
+   "uci": "not driven",
+   "sources": [
+    "https://www.beam.cloud/pricing"
+   ],
+   "note": "Older lists still mention a free tier."
+  },
+  {
+   "name": "AMD AI Developer Program",
+   "kind": "application",
+   "allowance": "Credits on approval; expire 30 days after activation",
+   "hardware": "AMD Instinct (ROCm)",
+   "needs": "Application",
+   "uci": "via ssh",
+   "sources": [
+    "https://www.amd.com/en/developer/resources/technical-articles/2026/how-to-claim-amd-cloud-credits.html"
+   ],
+   "note": "ROCm, not CUDA."
+  },
+  {
+   "name": "IndiaAI Compute Portal",
+   "kind": "application",
+   "allowance": "Subsidised, up to about 40% off; not free",
+   "hardware": "H100 and others",
+   "needs": "Government ID sign-in and project review",
+   "uci": "via ssh",
+   "sources": [
+    "https://compute.indiaai.gov.in/"
+   ],
+   "note": "Student AI projects can apply; nothing is reserved for students."
+  },
+  {
+   "name": "Modal academic credits",
+   "kind": "application",
+   "allowance": "Up to $10,000",
+   "hardware": "T4 to B200",
+   "needs": "Graduate students, labs and researchers",
+   "uci": "adapter: modal",
+   "sources": [
+    "https://modal.com/pricing"
+   ],
+   "note": "Raise free_usd in the config after approval."
+  },
+  {
+   "name": "Google TPU Research Cloud",
+   "kind": "application",
+   "allowance": "About 30 days of TPU time (unconfirmed)",
+   "hardware": "TPU",
+   "needs": "Research application",
+   "uci": "via ssh",
+   "sources": [
+    "https://amitpandeytiktok.github.io/awesome-free-compute-2026/compute.html"
+   ],
+   "note": "One secondary source only."
+  },
+  {
+   "name": "Azure for Students",
+   "kind": "trial",
+   "allowance": "$100 for 12 months; GPU use unconfirmed",
+   "hardware": "-",
+   "needs": "Student email, no card",
+   "uci": "via ssh",
+   "sources": [
+    "https://gpuperhour.com/blog/free-cloud-gpus-and-credits"
+   ],
+   "note": ""
+  },
+  {
+   "name": "Google Cloud trial",
+   "kind": "trial",
+   "allowance": "$300 for 90 days, but no GPUs until you upgrade to paid",
+   "hardware": "-",
+   "needs": "Card",
+   "uci": "via ssh",
+   "sources": [
+    "https://fastero.com/blog/free-gpu"
+   ],
+   "note": ""
+  },
+  {
+   "name": "AWS free plan",
+   "kind": "trial",
+   "allowance": "Up to $200 for 6 months; GPU quota starts at 0",
+   "hardware": "-",
+   "needs": "Card",
+   "uci": "via ssh",
+   "sources": [
+    "https://fastero.com/blog/free-gpu"
+   ],
+   "note": ""
+  }
+ ]
+}
