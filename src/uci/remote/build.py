@@ -13,5 +13,6 @@ def script(spec: dict, exchange: str, scratch: str, bundle: Path | None = None) 
     if bundle:
         tail.append(f"BUNDLE_B64 = {base64.b64encode(bundle.read_bytes()).decode()!r}")
     data = "base64.b64decode(BUNDLE_B64)" if bundle else "None"
-    tail.append(f"uci_main(SPEC, {exchange}, {scratch}, {data})")
+    # Assigned, because Colab prints the value of a last line that is a bare expression.
+    tail.append(f"_ = uci_main(SPEC, {exchange}, {scratch}, {data})")
     return source + "\n\n" + "\n".join(tail) + "\n"

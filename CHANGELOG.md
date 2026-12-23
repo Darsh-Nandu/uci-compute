@@ -2,6 +2,13 @@
 
 The format follows [Keep a Changelog](https://keepachangelog.com), and versions follow [Semantic Versioning](https://semver.org).
 
+## [Unreleased]
+
+- Google Colab is now tested with a real account, on CPU and a T4 GPU.
+- Cancelling a Colab job also ends the local `colab` process at once.
+- Colab logs no longer end with UCI's internal result.
+- On Windows outside WSL, say what to do instead of crashing.
+
 ## [0.1.0] - 2026-12-23
 
 First public release.

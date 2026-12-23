@@ -1,4 +1,5 @@
 """The Colab adapter against a stand-in for Google's `colab` command."""
+import os
 import subprocess
 import sys
 import time
@@ -75,3 +76,18 @@ def test_a_starting_process_counts_as_running():
         child.kill()
         child.wait()
     assert not colab._running(child.pid, "uci-session")
+
+
+def test_cancel_leaves_nothing_running(engine, tmp_path):
+    nap = f"sleep 63.{os.getpid()}"
+    job = engine.submit(JobRequest(command=f"echo up; {nap}", provider="colab", timeout_s=90), files={"a": "b"})
+    seen = lambda: subprocess.run(["pgrep", "-f", f"exec -s uci-{job['id']}"], capture_output=True).returncode == 0  # noqa: E731
+    end = time.time() + 20
+    while "up" not in engine.log(job["id"]).split() and time.time() < end:
+        time.sleep(0.1)
+    assert seen()
+    engine.cancel(job["id"])
+    while (seen() or engine.job(job["id"])["state"] != "cancelled") and time.time() < end:
+        time.sleep(0.1)
+    assert not seen() and engine.job(job["id"])["state"] == "cancelled"
+    subprocess.run(["pkill", "-f", nap])                      # the stand-in's own machine has no real power switch

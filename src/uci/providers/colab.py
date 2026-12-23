@@ -5,8 +5,10 @@ FAQ lists SSH-style remote control among the things free runtimes may be ended f
 """
 from __future__ import annotations
 
+import contextlib
 import os
 import re
+import signal
 import subprocess
 import time
 
@@ -114,6 +116,10 @@ class Colab(Provider):
         # Always release the VM: an idle one still counts against the free allowance.
         if ctx.remote.get("session"):
             self._cli("stop", "-s", ctx.remote["session"], check=False)
+        # Google's tool keeps waiting for minutes after its machine is gone.
+        if ctx.remote.get("pid") and _running(ctx.remote["pid"], ctx.remote["session"]):
+            with contextlib.suppress(ProcessLookupError):
+                os.killpg(ctx.remote["pid"], signal.SIGTERM)
         (ctx.dir / "remote.py").unlink(missing_ok=True)
 
 

@@ -28,7 +28,7 @@ results back and cleans up. If a service turns the job down, the next one gets i
 
 ## Quick start
 
-You need Linux and [uv](https://docs.astral.sh/uv/getting-started/installation/).
+You need Linux (or WSL on Windows) and [uv](https://docs.astral.sh/uv/getting-started/installation/).
 
 ```bash
 uv tool install git+https://github.com/Darsh-Nandu/uci-compute
@@ -51,11 +51,11 @@ come back by themselves.
 |---|---|---|---|
 | Kaggle | `uci connect kaggle`, and verify your phone on kaggle.com | 30 GPU h and 20 TPU h a week, read live | Yes, GPU and CPU |
 | Modal | `uci connect modal`; GPUs also need a payment method on the account | $30 a month, spend read live | CPU only |
-| Your own server or VM | `uci servers add lab me@gpu.example.edu` | Yours | Yes, on a server without a GPU |
-| Google Colab | `uci connect colab`; offers to install Google's tool | Not published by Google | Not yet, only a stand-in |
+| Your own server or VM | `uci servers add lab me@gpu.example.edu` | Yours | Yes, on servers without a GPU |
+| Google Colab | `uci connect colab`; offers to install Google's tool | Not published by Google | Yes, GPU and CPU |
 | Lightning AI | Experimental. Needs `LIGHTNING_API_KEY`; `lightning login` does not work yet | The balance you enter | No |
 
-Tried one of the untested ones? [Tell us how it went](https://github.com/Darsh-Nandu/uci-compute/issues).
+Used Lightning, a Modal GPU or a GPU server with UCI? [Tell us how it went](https://github.com/Darsh-Nandu/uci-compute/issues).
 [docs/PROVIDERS.md](docs/PROVIDERS.md) lists every free GPU service we researched, with sources.
 
 ## Run jobs
@@ -174,11 +174,12 @@ progress, so also set a spending limit on the service itself.
 
 - UCI runs whole jobs on single machines. It does not join machines from different services into one cluster.
 - A free machine can disappear, and UCI does not resume a half-finished run elsewhere. Save checkpoints in long jobs.
+- Colab may refuse a second machine while one is running.
 - Kaggle has no stop command, so cancelling deletes the job's private notebook. GPU jobs there can wait in a queue.
 - Values passed with `--env` are stored in UCI's local database and, on Kaggle, inside the private notebook until it is deleted
   when the job ends. Use tokens you can revoke.
 - UCI drives Colab with Google's own command line tool and avoids its SSH mode, which free runtimes can be ended for.
-- Linux only for now. macOS and Windows (WSL) are untested.
+- Runs on Linux, and on Windows inside [WSL](https://learn.microsoft.com/windows/wsl/install). macOS is untested.
 
 ## Contributing
 
