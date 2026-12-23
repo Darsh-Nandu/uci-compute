@@ -151,7 +151,7 @@ class Kaggle(Provider):
         ctx.remember(follower=None)
 
     def fetch(self, ctx: JobContext) -> None:
-        with tempfile.TemporaryDirectory(prefix="uci-") as tmp:
+        with tempfile.TemporaryDirectory(prefix="fetch-", dir=ctx.dir) as tmp:
             self._cli("kernels", "output", ctx.remote["kernel"], "-p", tmp, "-o", "-q",
                       "--file-pattern", r"^(result\.json|outputs\.tar\.gz)$", timeout=3600, check=False)
             for name in ("result.json", "outputs.tar.gz"):

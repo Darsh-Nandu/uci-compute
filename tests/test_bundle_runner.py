@@ -68,6 +68,7 @@ def test_runner_runs_and_collects(tmp_path, inline):
                                     outputs=["ck"], env={"K": "v"})
     assert "arg it's v" in log and result["exit_code"] == 0
     assert members(exchange / "outputs.tar.gz") == ["ck/deep/m.bin", "r.txt"]
+    assert result["output_bytes"] == (exchange / "outputs.tar.gz").stat().st_size
     assert unpack_outputs(exchange) == 2
 
 

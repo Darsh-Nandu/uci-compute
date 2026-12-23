@@ -7,7 +7,7 @@ import sqlite3
 import time
 from contextlib import contextmanager
 
-from . import config
+from . import config, disk
 from .models import ACTIVE
 
 _SCHEMA = """
@@ -63,6 +63,7 @@ def create(job_id: str, name: str, provider: str, request: dict, offer: dict) ->
     return get(job_id)
 
 
+@disk.patiently(config.data_dir)
 def update(job_id: str, **fields) -> None:
     unknown = set(fields) - _COLUMNS
     if unknown:
@@ -73,6 +74,7 @@ def update(job_id: str, **fields) -> None:
         con.execute(f"UPDATE jobs SET {sets} WHERE id=?", (*values, job_id))
 
 
+@disk.patiently(config.data_dir)
 def get(job_id: str) -> dict | None:
     with _db() as con:
         row = con.execute("SELECT * FROM jobs WHERE id=?", (job_id,)).fetchone()

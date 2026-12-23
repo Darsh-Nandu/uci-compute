@@ -6,6 +6,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com), and versions 
 
 - Time spent in a queue no longer counts towards a job's limit. Kaggle jobs may wait up to a day for a machine; before,
   UCI gave up after about an hour.
+- A full disk no longer stops the process that follows a job. It waits for room and then carries on.
+- UCI checks that a job's outputs arrived whole before it removes the copy on the service. If they did not, it leaves
+  them there and says so.
 
 ## [0.1.1] - 2026-12-23
 

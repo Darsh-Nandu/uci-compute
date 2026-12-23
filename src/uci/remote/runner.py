@@ -136,8 +136,9 @@ def uci_main(spec, exchange, scratch, bundle=None):
         result.update(stage="setup", error="%s: %s" % (type(exc).__name__, exc))
         _say("setup failed: " + result["error"])
     try:
-        result["output_files"] = _collect(work, outdir, spec.get("outputs") or [],
-                                          os.path.join(exchange, "outputs.tar.gz"))
+        archive = os.path.join(exchange, "outputs.tar.gz")
+        result["output_files"] = _collect(work, outdir, spec.get("outputs") or [], archive)
+        result["output_bytes"] = os.path.getsize(archive)      # lets UCI check that it arrived whole
     except Exception as exc:
         result["output_error"] = "%s: %s" % (type(exc).__name__, exc)
         _say("could not collect outputs: " + result["output_error"])

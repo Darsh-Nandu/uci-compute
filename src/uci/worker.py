@@ -6,13 +6,16 @@ import sys
 import time
 import traceback
 
-from . import store
+from . import disk, store
 from .engine import Engine, unpack_outputs
 from .models import ACTIVE, CANCELLED, FAILED, LOST, QUEUED, RUNNING, STARTING, SUCCEEDED, ProviderError, UCIError
 
 
 def note(text: str) -> None:
-    print(time.strftime("%Y-%m-%d %H:%M:%S"), text, flush=True)
+    try:
+        print(time.strftime("%Y-%m-%d %H:%M:%S"), text, flush=True)
+    except OSError:                                   # a full disk; the job matters more than this line
+        pass
 
 
 def _cancelled(job_id: str) -> bool:
@@ -66,12 +69,17 @@ def _start(engine: Engine, job: dict) -> bool:
         job = store.get(job_id)
 
 
+def _clock() -> float:
+    """Time that stands still while waiting for a full disk, so the wait does not count towards limits."""
+    return time.time() - disk.waited
+
+
 def _follow(engine: Engine, job: dict) -> str:
     """Poll until the remote side is done. Returns 'done', 'cancelled' or 'lost'."""
     job_id = job["id"]
     provider, ctx = engine.providers[job["provider"]], engine.context(job)
     allowed = ctx.request.timeout_s + provider.grace_s
-    give_up = time.time() + provider.queue_s + allowed
+    give_up = _clock() + provider.queue_s + allowed
     errors, waiting, running = 0, False, False
     while True:
         if _cancelled(job_id):
@@ -83,9 +91,10 @@ def _follow(engine: Engine, job: dict) -> str:
         except Exception as exc:                      # offline laptop, API hiccup: keep trying
             errors += 1
             note(f"poll failed ({errors}): {exc}")
+            disk.wait_for_room(ctx.dir)
             state = ""
         if state == "running" and not running:
-            running, give_up = True, time.time() + allowed          # time spent in a queue does not count
+            running, give_up = True, _clock() + allowed          # time spent in a queue does not count
         if state == "running" and store.get(job_id)["state"] != RUNNING:
             store.update(job_id, state=RUNNING, started_at=time.time(), message="")
         if state == "starting" and not waiting:
@@ -93,24 +102,44 @@ def _follow(engine: Engine, job: dict) -> str:
             store.update(job_id, message=f"Waiting for a machine on {provider.label}")
         if state == "done":
             return "done"
-        if time.time() > give_up:
+        if _clock() > give_up:
             _best_effort("cancel", provider.cancel, ctx)
             return "lost"
         time.sleep(min(provider.poll_interval * (1 + errors), 60))
 
 
+def _complete(ctx) -> bool:
+    """Whether everything the runner says it packed has arrived."""
+    path, archive = ctx.dir / "result.json", ctx.dir / "outputs.tar.gz"
+    if not path.exists():
+        return disk.has_room(ctx.dir)                 # no result at all is an answer, unless it had no room
+    result = json.loads(path.read_text())
+    size = archive.stat().st_size if archive.exists() else 0
+    return size == result.get("output_bytes", size) and bool(size or not result.get("output_files"))
+
+
+def _fetch(provider, ctx) -> bool:
+    """Download the results. False if they are still only on the remote side."""
+    attempt = 0
+    while attempt < 5:
+        disk.wait_for_room(ctx.dir)
+        try:
+            provider.fetch(ctx)
+            if _complete(ctx):
+                return True
+            note("fetch was incomplete")
+        except Exception as exc:
+            note(f"fetch failed: {exc}")
+        if disk.has_room(ctx.dir):                    # otherwise it was the disk: wait, then try again
+            attempt += 1
+            time.sleep(5 * attempt)
+    return False
+
+
 def _finish(engine: Engine, job_id: str) -> None:
     job = store.get(job_id)
     provider, ctx = engine.providers[job["provider"]], engine.context(job)
-    fetched = False
-    for attempt in range(5):
-        try:
-            provider.fetch(ctx)
-            fetched = True
-            break
-        except Exception as exc:
-            note(f"fetch failed: {exc}")
-            time.sleep(5 * (attempt + 1))
+    fetched = _fetch(provider, ctx)
     path = ctx.dir / "result.json"
     result = json.loads(path.read_text()) if path.exists() else {}
     message = ""
@@ -124,9 +153,13 @@ def _finish(engine: Engine, job_id: str) -> None:
         elif result["exit_code"]:
             message = f"Exit code {result['exit_code']}"
         try:
-            result["output_files"] = unpack_outputs(ctx.dir)
+            if fetched:
+                disk.wait_for_room(ctx.dir)
+                result["output_files"] = unpack_outputs(ctx.dir)
+            else:
+                message = f"{message} Could not download the outputs from {provider.label}; they were left there".strip()
         except Exception as exc:
-            message = f"{message} Could not unpack the outputs: {exc}".strip()
+            message = f"{message} Could not unpack the outputs: {exc}. They are in {ctx.dir}/outputs.tar.gz".strip()
             note(traceback.format_exc())
         state = SUCCEEDED if result["exit_code"] == 0 else FAILED
     else:
@@ -143,7 +176,7 @@ def _finish(engine: Engine, job_id: str) -> None:
     if fetched:
         _best_effort("cleanup", provider.cleanup, ctx)
     (ctx.dir / "bundle.tar.gz").unlink(missing_ok=True)
-    engine.statuses(0, provider.name)                 # refresh the quota shown to the user
+    _best_effort("quota refresh", engine.statuses, 0, provider.name)
 
 
 def run(job_id: str) -> None:
@@ -180,4 +213,5 @@ def run(job_id: str) -> None:
 
 
 if __name__ == "__main__":
+    disk.patient = True
     run(sys.argv[1])

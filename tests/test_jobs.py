@@ -1,12 +1,14 @@
 """Whole jobs through real worker processes, on this machine only."""
+import errno
 import os
+import sqlite3
 import stat
 import time
 
 import pytest
 from conftest import linux_tools
 
-from uci import config, store, worker
+from uci import config, disk, store, worker
 from uci.engine import Engine
 from uci.models import JobRequest, UCIError
 
@@ -145,6 +147,92 @@ def test_queue_time_does_not_count(engine, monkeypatch, queued, ran, state, mess
     monkeypatch.setattr(worker, "_finish", lambda *a: None)
     worker.run("q1")
     assert seen == [state] and message in (store.get("q1")["message"] or "")
+
+
+def full_disk(monkeypatch, refusals):
+    """A disk that is full for the first `refusals` times UCI checks. Returns the pauses taken."""
+    pauses, left = [], [refusals]
+
+    def has_room(folder, size=0):
+        left[0] -= 1
+        return left[0] < 0
+    monkeypatch.setattr(disk, "has_room", has_room)
+    monkeypatch.setattr(disk, "waited", 0.0)
+    monkeypatch.setattr(disk.time, "sleep", pauses.append)
+    return pauses
+
+
+def sqlite_error(code):
+    exc = sqlite3.OperationalError("disk I/O error")
+    exc.sqlite_errorcode = code
+    return exc
+
+
+@pytest.mark.parametrize("error", [sqlite_error(sqlite3.SQLITE_IOERR | 18 << 8), sqlite_error(sqlite3.SQLITE_FULL),
+                                   OSError(errno.EDQUOT, "Disk quota exceeded")])
+def test_worker_waits_for_a_full_disk(monkeypatch, error):
+    calls = []
+
+    @disk.patiently(config.data_dir)
+    def save():
+        calls.append(1)
+        if len(calls) < 4:
+            raise error
+        return "saved"
+
+    pauses = full_disk(monkeypatch, 3)
+    with pytest.raises(type(error)):                  # a command reports it at once
+        save()
+    calls.clear()
+    monkeypatch.setattr(disk, "patient", True)
+    assert save() == "saved" and pauses == [disk.PAUSE] * 3 and disk.waited == 3 * disk.PAUSE
+
+
+def test_worker_does_not_wait_for_other_errors(monkeypatch):
+    monkeypatch.setattr(disk, "patient", True)
+    pauses = full_disk(monkeypatch, 0)
+    calls = []
+
+    @disk.patiently(config.data_dir)
+    def fail(exc):
+        calls.append(1)
+        raise exc
+
+    with pytest.raises(sqlite3.OperationalError):
+        fail(sqlite_error(sqlite3.SQLITE_ERROR))      # such as a mistake in the SQL
+    assert len(calls) == 1 and not pauses
+    with pytest.raises(sqlite3.OperationalError):
+        fail(sqlite_error(sqlite3.SQLITE_IOERR))      # there is room, so the disk itself is broken
+    assert len(calls) == 7
+
+
+@pytest.mark.parametrize("sizes, left_there", [([None, 3, 7], False), ([3], True)])
+def test_remote_copy_stays_until_the_outputs_arrived(engine, monkeypatch, sizes, left_there):
+    """The service's own tool may fail without saying so, for example when the disk fills up."""
+    cleaned, fetched = [], []
+
+    class Flaky(type(engine.providers["local"])):
+        def fetch(self, ctx):
+            size = sizes[min(len(fetched), len(sizes) - 1)]
+            fetched.append(size)
+            (ctx.dir / "result.json").write_text(
+                '{"exit_code": 0, "started_at": 1, "ended_at": 2, "output_files": 1, "output_bytes": 7}')
+            if size:
+                (ctx.dir / "outputs.tar.gz").write_bytes(b"x" * size)
+
+        def cleanup(self, ctx):
+            cleaned.append(ctx.id)
+
+    engine.providers["local"] = Flaky(engine.cfg)
+    request = JobRequest(command="x", timeout_s=30)
+    store.create("f1", "f", "local", vars(request), vars(engine.providers["local"].offer(request)))
+    config.job_dir("f1").mkdir(parents=True, exist_ok=True)
+    monkeypatch.setattr(worker, "unpack_outputs", lambda folder: 1)
+    monkeypatch.setattr(worker.time, "sleep", lambda s: None)
+    worker._finish(engine, "f1")
+    job = store.get("f1")
+    assert job["state"] == "succeeded" and bool(cleaned) != left_there
+    assert ("left there" in job["message"]) == left_there and len(fetched) == (5 if left_there else 3)
 
 
 def test_nothing_is_left_behind_when_no_provider_fits(engine, home):

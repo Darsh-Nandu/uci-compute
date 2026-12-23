@@ -104,7 +104,7 @@ class Lightning(Provider):
     def fetch(self, ctx: JobContext) -> None:
         import tempfile
         job = self._job(ctx)
-        with tempfile.TemporaryDirectory(prefix="uci-") as tmp:
+        with tempfile.TemporaryDirectory(prefix="fetch-", dir=ctx.dir) as tmp:
             job.download_artifacts(tmp)
             for name in ("result.json", "outputs.tar.gz"):
                 hit = next((p for p in Path(tmp).rglob(name) if ctx.id in p.as_posix()), None)
