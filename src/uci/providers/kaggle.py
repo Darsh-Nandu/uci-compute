@@ -24,7 +24,7 @@ class Kaggle(Provider):
     label = "Kaggle"
     poll_interval = 8.0
     max_hours = 12.0
-    queue_s = 24 * 3600                              # TPUs can take hours, and waiting costs no allowance
+    queue_s = 72 * 3600                              # a TPU has taken over 24 hours; waiting costs no allowance
 
     def _cli(self, *args: str, timeout: float = 120, check: bool = True) -> str:
         tool = find_tool("kaggle")

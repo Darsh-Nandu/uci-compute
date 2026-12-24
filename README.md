@@ -49,7 +49,7 @@ come back by themselves.
 
 | Service | Connect with | Free allowance | Tested with a real account |
 |---|---|---|---|
-| Kaggle | `uci connect kaggle`, and verify your phone on kaggle.com | 30 GPU h and 20 TPU h a week, read live | Yes, GPU and CPU |
+| Kaggle | `uci connect kaggle`, and verify your phone on kaggle.com | 30 GPU h and 20 TPU h a week, read live | Yes, GPU, TPU and CPU |
 | Modal | `uci connect modal`; GPUs also need a payment method on the account | $30 a month, spend read live | CPU only |
 | Your own server or VM | `uci servers add lab me@gpu.example.edu` | Yours | Yes, on servers without a GPU |
 | Google Colab | `uci connect colab`; offers to install Google's tool | Not published by Google | Yes, GPU and CPU |
@@ -176,7 +176,7 @@ progress, so also set a spending limit on the service itself.
 - A free machine can disappear, and UCI does not resume a half-finished run elsewhere. Save checkpoints in long jobs.
 - Colab may refuse a second machine while one is running.
 - Kaggle has no stop command, so cancelling deletes the job's private notebook. GPU and TPU jobs there can wait
-  in a queue, sometimes for hours; UCI waits up to a day, and waiting uses no allowance.
+  in a queue, and our TPU test waited almost 25 hours. UCI waits up to three days, and waiting uses no allowance.
 - Values passed with `--env` are stored in UCI's local database and, on Kaggle, inside the private notebook until it is deleted
   when the job ends. Use tokens you can revoke.
 - UCI drives Colab with Google's own command line tool and avoids its SSH mode, which free runtimes can be ended for.
